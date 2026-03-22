@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import {
   Routes,
   Route,
@@ -7,30 +7,76 @@ import {
   Navigate,
   Outlet,
 } from "react-router-dom";
-import { Home, Target, CheckCircle, User, Plus } from "lucide-react";
+import {
+  Home,
+  Target,
+  CheckCircle,
+  Plus,
+  BookOpen,
+  BarChart2,
+  ListTodo,
+} from "lucide-react";
 import { AuthProvider } from "./contexts/AuthContext";
+import { AppProvider, useApp } from "./contexts/AppContext";
+import { NotificationProvider } from "./contexts/NotificationContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { NotificationToast } from "./components/NotificationToast";
+
+// ── Eagerly-loaded views (critical path) ─────────────────────────────────────
 import Welcome from "./views/Welcome";
 import Login from "./views/Login";
 import Dashboard from "./views/Dashboard";
-import GoalsList from "./views/GoalsList";
-import HabitTracker from "./views/HabitTracker";
-import GoalDetail from "./views/GoalDetail";
+
+// ── Lazy-loaded views (code-split for performance) ────────────────────────────
+const GoalsList = lazy(() => import("./views/GoalsList"));
+const GoalDetail = lazy(() => import("./views/GoalDetail"));
+const HabitTracker = lazy(() => import("./views/HabitTracker"));
+const AnalyticsPage = lazy(() => import("./views/Analytics"));
+const CalendarPage = lazy(() => import("./views/CalendarView"));
+const SettingsPage = lazy(() => import("./views/Settings"));
+const TodoListPage = lazy(() => import("./views/TodoList"));
+const IdentityJournalPage = lazy(() => import("./views/IdentityJournal"));
+
+// ── Modals ────────────────────────────────────────────────────────────────────
 import AddEditGoalModal from "./modals/AddEditGoalModal";
+
+// ─── Spinner ─────────────────────────────────────────────────────────────────
+
+function PageSpinner() {
+  return (
+    <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="w-10 h-10 rounded-full border-4 border-teal-500/20 border-t-teal-500 animate-spin" />
+    </div>
+  );
+}
+
+// ─── App-level context: FAB open-goal state shared to sub-routes ─────────────
+
+type OutletCtx = { openAddGoal: () => void };
 
 function MainLayout() {
   const location = useLocation();
-  const [isAddGoalModalOpen, setIsAddGoalModalOpen] = useState(false);
+  const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
+  const { isLoading } = useApp();
 
-  // Hide nav on goal detail
   const hideNav = location.pathname.startsWith("/goal/");
 
+  if (isLoading) {
+    return <PageSpinner />;
+  }
+
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#11211f] text-slate-900 dark:text-slate-100 font-sans pb-24 transition-colors duration-300">
-      <Outlet context={{ openAddGoal: () => setIsAddGoalModalOpen(true) }} />
+    <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-[#11211f] text-slate-900 dark:text-slate-100 font-sans pb-safe transition-colors duration-300">
+      <Suspense fallback={<PageSpinner />}>
+        <Outlet
+          context={
+            { openAddGoal: () => setIsAddGoalOpen(true) } satisfies OutletCtx
+          }
+        />
+      </Suspense>
 
       {!hideNav && (
-        <nav className="fixed bottom-0 left-0 right-0 bg-[#e2e8f0]/90 dark:bg-[#11211f]/90 backdrop-blur-lg border-t border-[#e2e8f0] dark:border-[#14b8a6]/10 px-6 py-2 pb-6 flex justify-between items-center z-40">
+        <nav className="fixed bottom-0 left-0 right-0 bg-[#e2e8f0]/90 dark:bg-[#11211f]/90 backdrop-blur-lg border-t border-[#e2e8f0] dark:border-[#14b8a6]/10 px-1 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex justify-around items-center z-40">
           <NavItem
             to="/"
             icon={Home}
@@ -44,14 +90,6 @@ function MainLayout() {
             isActive={location.pathname === "/goals"}
           />
 
-          <div className="relative -top-8">
-            <button
-              onClick={() => setIsAddGoalModalOpen(true)}
-              className="bg-[#14b8a6] text-white p-4 rounded-full shadow-xl shadow-[#14b8a6]/20 hover:scale-110 transition-transform"
-            >
-              <Plus size={24} />
-            </button>
-          </div>
 
           <NavItem
             to="/habits"
@@ -59,17 +97,42 @@ function MainLayout() {
             label="Habits"
             isActive={location.pathname === "/habits"}
           />
+
+          {/* FAB */}
+          <div className="relative -top-7">
+            <button
+              id="fab-add-goal"
+              onClick={() => setIsAddGoalOpen(true)}
+              className="bg-[#14b8a6] text-white p-4 rounded-full shadow-xl shadow-[#14b8a6]/30 hover:scale-110 active:scale-95 transition-transform"
+            >
+              <Plus size={24} />
+            </button>
+          </div>
+
+
           <NavItem
-            to="/profile"
-            icon={User}
-            label="Profile"
-            isActive={location.pathname === "/profile"}
+            to="/todos"
+            icon={ListTodo}
+            label="Todos"
+            isActive={location.pathname === "/todos"}
+          />
+          <NavItem
+            to="/analytics"
+            icon={BarChart2}
+            label="Stats"
+            isActive={location.pathname === "/analytics"}
+          />
+          <NavItem
+            to="/journal"
+            icon={BookOpen}
+            label="Journal"
+            isActive={location.pathname === "/journal"}
           />
         </nav>
       )}
 
-      {isAddGoalModalOpen && (
-        <AddEditGoalModal onClose={() => setIsAddGoalModalOpen(false)} />
+      {isAddGoalOpen && (
+        <AddEditGoalModal onClose={() => setIsAddGoalOpen(false)} />
       )}
     </div>
   );
@@ -82,71 +145,137 @@ function NavItem({
   isActive,
 }: {
   to: string;
-  icon: React.ComponentType<{ size?: number; stroke?: string }>;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
   isActive: boolean;
 }) {
   return (
     <Link
       to={to}
-      className={`flex flex-col items-center gap-1 transition-colors ${isActive ? "text-[#14b8a6]" : "text-slate-400 hover:text-[#14b8a6]"}`}
+      className={`flex flex-col items-center gap-0.5 px-2 min-w-0 transition-colors ${
+        isActive ? "text-[#14b8a6]" : "text-slate-400 hover:text-[#14b8a6]"
+      }`}
     >
-      <Icon size={24} stroke={isActive ? "#14b8a6" : "#94a3b8"} />
-      <span className={`text-[10px] ${isActive ? "font-bold" : "font-medium"}`}>
+      <Icon
+        size={20}
+        className={isActive ? "text-[#14b8a6]" : "text-slate-400"}
+      />
+      <span
+        className={`text-[8px] font-bold uppercase tracking-wider truncate ${
+          isActive ? "text-[#14b8a6]" : ""
+        }`}
+      >
         {label}
       </span>
     </Link>
   );
 }
 
-function ProfilePlaceholder() {
-  return (
-    <div className="p-6 text-center pt-20 text-slate-500 dark:text-slate-400">
-      Profile coming soon
-    </div>
-  );
-}
+// ─── Root App ─────────────────────────────────────────────────────────────────
 
 export default function App() {
-  // Ensure dark mode is default
   useEffect(() => {
     document.documentElement.classList.add("dark");
   }, []);
 
   return (
-    <AuthProvider>
-      <Routes>
-        {/* Public routes */}
-        <Route path="/login" element={<Login />} />
+    <NotificationProvider>
+      <AuthProvider>
+        <AppProvider>
+          <NotificationToast />
+          <Routes>
+          {/* Public */}
+          <Route path="/login" element={<Login />} />
 
-        {/* Protected onboarding/welcome route */}
-        <Route
-          path="/welcome"
-          element={
-            <ProtectedRoute>
-              <Welcome />
-            </ProtectedRoute>
-          }
-        />
+          {/* Onboarding */}
+          <Route
+            path="/welcome"
+            element={
+              <ProtectedRoute>
+                <Welcome />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* Protected main app routes */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <MainLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/goals" element={<GoalsList />} />
-          <Route path="/habits" element={<HabitTracker />} />
-          <Route path="/profile" element={<ProfilePlaceholder />} />
-          <Route path="/goal/:id" element={<GoalDetail />} />
-        </Route>
+          {/* Main app (protected + layout) */}
+          <Route
+            element={
+              <ProtectedRoute>
+                <MainLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/" element={<Dashboard />} />
+            <Route
+              path="/goals"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <GoalsList />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/goal/:id"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <GoalDetail />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/habits"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <HabitTracker />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <AnalyticsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/calendar"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <CalendarPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <SettingsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/todos"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <TodoListPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/journal"
+              element={
+                <Suspense fallback={<PageSpinner />}>
+                  <IdentityJournalPage />
+                </Suspense>
+              }
+            />
+          </Route>
 
-        {/* Catch-all: redirect to login or welcome depending on auth state */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </AppProvider>
     </AuthProvider>
+    </NotificationProvider>
   );
 }

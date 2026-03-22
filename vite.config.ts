@@ -9,15 +9,29 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Ensure the service worker precaches everything properly
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
+      },
+      includeAssets: ['icon-192.png', 'icon-512.png', 'icon-192.svg', 'icon-512.svg'],
       manifest: {
-        name: 'Golazo',
+        name: 'Golazo – Goal & Habit Tracker',
         short_name: 'Golazo',
-        description: 'Goal & Habit Tracker',
+        description: 'Set goals, build habits, and celebrate wins every day.',
         theme_color: '#14b8a6',
+        background_color: '#11211f',
+        display: 'standalone',
+        orientation: 'portrait',
+        scope: '/',
+        start_url: '/',
+        categories: ['productivity', 'lifestyle'],
         icons: [
-          // Add real icons later; for now placeholder sizes
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          // PNG icons (preferred — put your image in public/ as icon-192.png / icon-512.png)
+          { src: 'icon-192.png',  sizes: '192x192',  type: 'image/png', purpose: 'any maskable' },
+          { src: 'icon-512.png',  sizes: '512x512',  type: 'image/png', purpose: 'any maskable' },
+          // SVG fallback
+          { src: 'icon-192.svg',  sizes: '192x192',  type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icon-512.svg',  sizes: '512x512',  type: 'image/svg+xml', purpose: 'any' },
         ],
       },
     }),

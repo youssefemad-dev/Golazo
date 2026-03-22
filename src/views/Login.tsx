@@ -7,10 +7,10 @@ export default function Login() {
   const { login, isLoading, isSignedIn } = useAuth();
   const navigate = useNavigate();
 
-  // Redirect if already signed in
+  // Redirect if already signed in — go straight to dashboard on return visits
   useEffect(() => {
     if (isSignedIn) {
-      navigate("/welcome");
+      navigate("/");
     }
   }, [isSignedIn, navigate]);
 

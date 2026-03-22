@@ -1,1 +1,46 @@
 @import "tailwindcss";
+
+/* ── Mobile safe-area support ─────────────────────────────────── */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  /* Do NOT set overflow-x here — it breaks vertical page scroll */
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-x: none;
+  /* overflow-x: clip prevents horizontal bleed without blocking vertical scroll */
+  overflow-x: clip;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+
+/* ── Scrollbar hiding utility (used throughout) ───────────────── */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Bottom nav safe area ─────────────────────────────────────── */
+.pb-safe {
+  padding-bottom: calc(5rem + var(--safe-bottom));
+}
+
+/* ── Prevent text overflow on small screens ──────────────────── */
+.truncate-mobile {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

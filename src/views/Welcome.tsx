@@ -1,16 +1,20 @@
 import { Flag, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { useNotify } from "../hooks/useNotify";
 
 export default function Welcome() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const notify = useNotify();
 
   const handleLogout = async () => {
     try {
       await logout();
+      notify('Logged out successfully', 'success', 2000);
       navigate("/login");
     } catch (error) {
+      notify('Failed to logout. Please try again.', 'error', 3000);
       console.error("Logout failed:", error);
     }
   };

@@ -1,0 +1,12 @@
+<svg viewBox="0 0 192 192" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="192" height="192" fill="#0f766e"/>
+  
+  <!-- Golazo Goal Icon - Target -->
+  <circle cx="96" cy="96" r="70" fill="#14b8a6" opacity="0.3"/>
+  <circle cx="96" cy="96" r="50" fill="#14b8a6" opacity="0.6"/>
+  <circle cx="96" cy="96" r="30" fill="#14b8a6"/>
+  
+  <!-- Center dot -->
+  <circle cx="96" cy="96" r="8" fill="white"/>
+</svg>
