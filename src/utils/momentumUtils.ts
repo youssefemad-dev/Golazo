@@ -256,7 +256,6 @@ export function wheelOfLife(
 export function getMissedHabits(
   habits: Habit[],
 ): { habit: Habit; missedDays: number }[] {
-  const today = new Date().toISOString().slice(0, 10);
   const result: { habit: Habit; missedDays: number }[] = [];
 
   for (const habit of habits) {

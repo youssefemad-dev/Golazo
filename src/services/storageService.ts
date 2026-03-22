@@ -31,32 +31,32 @@ function migrate(raw: AppData): AppData {
   // v1 → v2: ensure all goals have priority, type, status, linkedHabitIds, etc.
   if (data.version < 2) {
     data.goals = (data.goals || []).map((g: Goal) => ({
-      linkedHabitIds: [],
-      type: 'outcome' as const,
-      priority: 'medium' as const,
-      status: 'active' as const,
-      description: '',
-      notes: '',
-      tags: [],
       ...g,
+      linkedHabitIds: g.linkedHabitIds ?? [],
+      type: g.type ?? 'outcome' as const,
+      priority: g.priority ?? 'medium' as const,
+      status: g.status ?? 'active' as const,
+      description: g.description ?? '',
+      notes: g.notes ?? '',
+      tags: g.tags ?? [],
       milestones: (g.milestones || []).map((m, idx) => ({
-        order: idx,
-        completedAt: undefined,
-        dueDate: undefined,
-        notes: undefined,
         ...m,
+        order: m.order ?? idx,
+        completedAt: m.completedAt,
+        dueDate: m.dueDate,
+        notes: m.notes,
       })),
     }));
     data.habits = (data.habits || []).map((h: Habit) => ({
-      description: '',
-      targetDays: [],
-      linkedGoalId: undefined,
-      icon: undefined,
-      color: undefined,
-      longestStreak: h.streak ?? 0,
-      logs: [],
-      archived: false,
       ...h,
+      description: h.description ?? '',
+      targetDays: h.targetDays ?? [],
+      linkedGoalId: h.linkedGoalId,
+      icon: h.icon,
+      color: h.color,
+      longestStreak: h.longestStreak ?? h.streak ?? 0,
+      logs: h.logs ?? [],
+      archived: h.archived ?? false,
     }));
     data.todos = data.todos || [];
     data.activity = data.activity || [];
