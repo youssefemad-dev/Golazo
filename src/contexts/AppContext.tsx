@@ -275,7 +275,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let completedTitle = "";
     let isNowCompleted = false;
 
-    const updatedGoals = s.goals.map((g) => {
+    // First pass: flip the milestone
+    let updatedGoals = s.goals.map((g) => {
       if (g.id !== goalId) return g;
       const milestones = g.milestones.map((m) => {
         if (m.id !== milestoneId) return m;
@@ -284,20 +285,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isNowCompleted = completed;
         return { ...m, completed, completedAt: completed ? now() : undefined };
       });
-      return { ...g, milestones, progress: calculateProgress(milestones), updatedAt: now() };
+      const progress = calculateProgress(milestones);
+      return { ...g, milestones, progress, updatedAt: now() };
     });
 
-    const newActivity = isNowCompleted && completedTitle
-      ? [makeActivity("milestone_completed", `Milestone done: "${completedTitle}"`, goalId), ...s.activity].slice(0, 200)
-      : s.activity;
+    // Second pass: auto-complete goals that just reached 100%
+    const newCompletedGoals: string[] = [];
+    updatedGoals = updatedGoals.map((g) => {
+      if (g.id === goalId && g.progress === 100 && g.status === "active") {
+        newCompletedGoals.push(g.title);
+        return { ...g, status: "completed" as const, updatedAt: now() };
+      }
+      return g;
+    });
+
+    let newActivity = s.activity;
+    if (isNowCompleted && completedTitle) {
+      newActivity = [
+        makeActivity("milestone_completed", `Milestone done: "${completedTitle}"`, goalId),
+        ...newActivity,
+      ].slice(0, 200);
+    }
+    for (const title of newCompletedGoals) {
+      newActivity = [
+        makeActivity("goal_completed", `🏆 Goal completed: "${title}"`, goalId),
+        ...newActivity,
+      ].slice(0, 200);
+    }
 
     await persist({
-      version: s.version,
-      goals: updatedGoals,
-      habits: s.habits,
-      todos: s.todos,
-      activity: newActivity,
-      journal: s.journal ?? [],
+      version:      s.version,
+      goals:        updatedGoals,
+      habits:       s.habits,
+      todos:        s.todos,
+      activity:     newActivity,
+      journal:      s.journal ?? [],
       coachMessage: s.coachMessage,
     });
   }, [persist]);

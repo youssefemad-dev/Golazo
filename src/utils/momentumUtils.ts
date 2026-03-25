@@ -43,7 +43,7 @@ function rangeRate(habit: Habit, startDate: string, endDate: string): number {
   );
   let hit = 0;
   let total = 0;
-  let cursor = new Date(startDate + "T12:00:00");
+  const cursor = new Date(startDate + "T12:00:00");
   const end = new Date(endDate + "T12:00:00");
   while (cursor <= end) {
     const key = cursor.toISOString().slice(0, 10);

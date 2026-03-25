@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, useEffect } from "react";
+import { memo, useMemo, useEffect } from "react";
 import {
   Flame,
   Target,
@@ -214,7 +214,6 @@ export default function Dashboard() {
     coachMessage,
     generateDailyCoachMessageIfNeeded,
   } = useApp();
-  const [todayMomentum, setTodayMomentum] = useState<number | null>(null);
 
   const today = todayKey();
   const hour = new Date().getHours();
@@ -243,15 +242,16 @@ export default function Dashboard() {
   );
 
   // Calculate momentum for top goal
-  useEffect(() => {
+  const todayMomentum = useMemo(() => {
     if (activeGoals.length > 0) {
       const topGoal = activeGoals[0];
       const linkedHabits = habits.filter((h) =>
         topGoal.linkedHabitIds?.includes(h.id),
       );
       const momentum: MomentumResult = calculateMomentum(topGoal, linkedHabits);
-      setTodayMomentum(momentum.score);
+      return momentum.score;
     }
+    return null;
   }, [activeGoals, habits]);
 
   // Generate coach message if needed
@@ -272,8 +272,16 @@ export default function Dashboard() {
   const urgentGoals = useMemo(
     () =>
       goals.filter(
-        (g) => g.status === "active" && (isDeadlineSoon(g) || isOverdue(g)),
+        (g) =>
+          g.status === "active" &&
+          g.progress < 100 &&          // ← never flag a fully-complete goal
+          (isDeadlineSoon(g) || isOverdue(g)),
       ),
+    [goals],
+  );
+
+  const completedGoals = useMemo(
+    () => goals.filter((g) => g.status === "completed").slice(0, 6),
     [goals],
   );
 
@@ -470,7 +478,48 @@ export default function Dashboard() {
           )}
         </section>
 
-        {/* ── Today's Habits ── */}
+        {/* ── Completed Goals ── */}
+        {completedGoals.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold flex items-center gap-2">
+                <Trophy size={16} className="text-amber-500" />
+                Completed Goals
+              </h2>
+              <button
+                onClick={() => navigate("/goals")}
+                className="text-teal-500 text-xs font-semibold flex items-center gap-1"
+              >
+                View all <ChevronRight size={14} />
+              </button>
+            </div>
+            <div className="overflow-hidden -mx-5">
+              <div className="flex gap-3 overflow-x-auto px-5 pb-2 snap-x no-scrollbar">
+                {completedGoals.map((g) => {
+                  const style = categoryStyles[g.category];
+                  return (
+                    <div
+                      key={g.id}
+                      onClick={() => navigate(`/goal/${g.id}`)}
+                      className="snap-start cursor-pointer min-w-[148px] bg-white dark:bg-slate-800/50 p-4 rounded-2xl border border-amber-400/30 flex flex-col items-center gap-3 hover:border-amber-500/50 active:scale-95 transition-all relative overflow-hidden"
+                    >
+                      <div className="completed-goal-shimmer absolute inset-0 pointer-events-none" />
+                      <div className="relative w-14 h-14 flex items-center justify-center">
+                        <div className="w-14 h-14 rounded-full bg-amber-400/15 flex items-center justify-center border-2 border-amber-400/40">
+                          <Trophy size={22} className="text-amber-500 animate-trophy-pop" />
+                        </div>
+                      </div>
+                      <p className="text-xs font-semibold text-center truncate w-full">{g.title}</p>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${style.bg} ${style.color}`}>
+                        {g.category}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-bold">Today's Habits</h2>

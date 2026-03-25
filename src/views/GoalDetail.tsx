@@ -1,14 +1,66 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Edit2, Plus, Trash2, MoreVertical,
   CheckCircle2, Calendar, Flag, Link2,
-  ChevronUp, StickyNote, X, Flame, Sparkles
+  ChevronUp, StickyNote, X, Flame, Sparkles, Trophy
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { categoryStyles, priorityMeta, isOverdue } from '../utils/goalUtils';
 import type { GoalStatus } from '../types';
 import AddEditGoalModal from '../modals/AddEditGoalModal';
+
+// ─── Confetti Overlay ────────────────────────────────────────────────────────
+
+const CONFETTI_COLORS = [
+  '#14b8a6', '#f59e0b', '#8b5cf6', '#f43f5e', '#3b82f6', '#10b981', '#ec4899',
+];
+
+function ConfettiOverlay({ onDone }: { onDone: () => void }) {
+  const particles = useMemo(() =>
+    Array.from({ length: 30 }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      size: 6 + Math.random() * 8,
+      dur: 1.6 + Math.random() * 0.8,
+      delay: Math.random() * 0.5,
+      shape: i % 3 === 0 ? 'circle' : i % 3 === 1 ? 'square' : 'rect',
+    })),
+  [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    const t = setTimeout(onDone, 2800);
+    return () => clearTimeout(t);
+  }, [onDone]);
+
+  return (
+    <div className="fixed inset-0 pointer-events-none z-[200] overflow-hidden">
+      {particles.map((p) => (
+        <div
+          key={p.id}
+          className="animate-confetti-fall absolute top-0"
+          style={{
+            left: `${p.x}%`,
+            '--dur': `${p.dur}s`,
+            animationDelay: `${p.delay}s`,
+          } as React.CSSProperties}
+        >
+          <div
+            style={{
+              width:  p.shape === 'rect'   ? p.size * 2 : p.size,
+              height: p.shape === 'circle' ? p.size      : p.size,
+              backgroundColor: p.color,
+              borderRadius: p.shape === 'circle' ? '50%' : p.shape === 'square' ? '2px' : '1px',
+              opacity: 0.9,
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -39,12 +91,16 @@ export default function GoalDetail() {
   const navigate = useNavigate();
   const { goals, habits, updateGoal, deleteGoal, addMilestone, toggleMilestone, deleteMilestone, addHabit } = useApp();
 
-  const [showEdit, setShowEdit] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
-  const [newMilestone, setNewMilestone] = useState('');
+  const [showEdit, setShowEdit]           = useState(false);
+  const [showMenu, setShowMenu]           = useState(false);
+  const [newMilestone, setNewMilestone]   = useState('');
   const [addingMilestone, setAddingMilestone] = useState(false);
-  const [showNotes, setShowNotes] = useState(false);
-  const [notesValue, setNotesValue] = useState('');
+  const [showNotes, setShowNotes]         = useState(false);
+  const [notesValue, setNotesValue]       = useState('');
+  const [showConfetti, setShowConfetti]   = useState(false);
+  const [celebratingId, setCelebratingId] = useState<string | null>(null);
+  const [goalJustCompleted, setGoalJustCompleted] = useState(false);
+  const celebrateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const goal = useMemo(() => goals.find((g) => g.id === id), [goals, id]);
   const linkedHabits = useMemo(
@@ -92,10 +148,30 @@ export default function GoalDetail() {
 
   const handleToggleMilestone = async (mId: string, currentlyCompleted: boolean) => {
     if (!goal) return;
+
+    // Optimistically predict post-toggle progress
+    const willBeCompleted = !currentlyCompleted;
+    const totalMs = goal.milestones.length;
+    const doneMs  = goal.milestones.filter(m => m.completed).length;
+    const projectedDone = willBeCompleted ? doneMs + 1 : doneMs - 1;
+    const projectedProgress = totalMs > 0 ? Math.round((projectedDone / totalMs) * 100) : 0;
+
     await toggleMilestone(goal.id, mId);
-    if (!currentlyCompleted && linkedHabits.length > 0) {
-      if (window.confirm("Milestone completed! 🎉\nWould you like to review or edit your linked habits?")) {
-        navigate('/habits');
+
+    if (willBeCompleted) {
+      // Celebrate milestone
+      setCelebratingId(mId);
+      setShowConfetti(true);
+      if (celebrateTimeoutRef.current) clearTimeout(celebrateTimeoutRef.current);
+      celebrateTimeoutRef.current = setTimeout(() => setCelebratingId(null), 800);
+
+      if (projectedProgress === 100) {
+        // Goal is now fully complete!
+        setGoalJustCompleted(true);
+      } else if (linkedHabits.length > 0) {
+        if (window.confirm('Milestone completed! 🎉\nWould you like to review or edit your linked habits?')) {
+          navigate('/habits');
+        }
       }
     }
   };
@@ -265,7 +341,7 @@ Return STRICTLY a raw JSON array of strings. Example: ["Drink water", "Run 5k"]`
                       onClick={() => handleToggleMilestone(m.id, m.completed)}
                       className={`absolute -left-[27px] top-0.5 w-[14px] h-[14px] rounded-full ring-[3px] ring-[#f8fafc] dark:ring-[#11211f] transition-all flex-shrink-0 cursor-pointer z-10 hover:scale-125 ${
                         m.completed ? 'bg-[#14b8a6]' : isCurrent ? 'bg-amber-400' : 'bg-slate-300 dark:bg-slate-600'
-                      }`}
+                      } ${celebratingId === m.id ? 'animate-milestone-bounce' : ''}`}
                     />
                     <div className="flex-1">
                       <p className={`text-sm font-medium ${m.completed ? 'line-through text-slate-400 dark:text-slate-500' : ''}`}>{m.title}</p>
@@ -330,6 +406,43 @@ Return STRICTLY a raw JSON array of strings. Example: ["Drink water", "Run 5k"]`
 
       {/* ── Edit Modal ── */}
       {showEdit && <AddEditGoalModal onClose={() => setShowEdit(false)} initialGoal={goal} />}
+
+      {/* ── Confetti Overlay (milestone celebration) ── */}
+      {showConfetti && (
+        <ConfettiOverlay onDone={() => setShowConfetti(false)} />
+      )}
+
+      {/* ── Goal Completed Banner ── */}
+      {goalJustCompleted && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setGoalJustCompleted(false)}>
+          <div
+            className="bg-white dark:bg-[#1a2e2c] rounded-3xl p-8 mx-6 text-center shadow-2xl max-w-sm w-full animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-20 h-20 rounded-full bg-amber-400/20 border-2 border-amber-400/50 flex items-center justify-center mx-auto mb-5 animate-celebrate-glow">
+              <Trophy size={38} className="text-amber-500 animate-trophy-pop" />
+            </div>
+            <h2 className="text-2xl font-black mb-2">Goal Complete! 🎉</h2>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+              You crushed every milestone for <span className="font-bold text-teal-500">{goal.title}</span>. Incredible work!
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => { setGoalJustCompleted(false); navigate('/goals'); }}
+                className="flex-1 py-3 rounded-xl bg-teal-500 text-white font-bold hover:opacity-90 transition-opacity"
+              >
+                View All Goals
+              </button>
+              <button
+                onClick={() => setGoalJustCompleted(false)}
+                className="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-teal-500/10 font-semibold"
+              >
+                Stay Here
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Notes Modal ── */}
       {showNotes && (

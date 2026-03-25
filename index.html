@@ -3,27 +3,56 @@
   <head>
     <meta charset="UTF-8" />
 
-    <!-- PWA / App Icons -->
+    <!-- Viewport — critical for proper scaling on all devices -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+
+    <!-- PWA / App Icons — Chrome/Desktop -->
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
     <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+
+    <!-- iOS/Safari: Home screen icon (must be 180x180 or 192x192) -->
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+
+    <!-- Manifest (PWA) -->
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <!-- Viewport — critical for no horizontal scroll on mobile -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-
-    <!-- PWA meta -->
+    <!-- Theme Color — Chrome address bar + Android browser UI -->
     <meta name="theme-color" content="#14b8a6" />
+
+    <!-- Mobile Web App Capability (Android & iOS) -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- iOS Status Bar Style: black-translucent for teal theme, default for light -->
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+
+    <!-- iOS App Title (shown below icon on home screen) -->
     <meta name="apple-mobile-web-app-title" content="Golazo" />
+
+    <!-- Splash Screen Background (iOS 15+; works with manifest background_color) -->
+    <meta
+      name="apple-mobile-web-app-splash-screen-background-color"
+      content="#ffffff"
+    />
+
+    <!-- Prevent iOS auto-zoom on input focus (optional, adjust as needed) -->
+    <meta name="apple-mobile-web-app-user-scalable" content="no" />
 
     <!-- SEO -->
     <title>Golazo – Achieve Your Goals</title>
-    <meta name="description" content="Golazo helps you set goals, build habits, and celebrate wins every day." />
+    <meta
+      name="description"
+      content="Golazo helps you set goals, build habits, and celebrate wins every day."
+    />
 
-    <!-- puter.js must be loaded via CDN; this exposes window.puter -->
+    <!-- puter.js CDN (exposes window.puter for backend operations) -->
     <script src="https://js.puter.com/v2/"></script>
   </head>
   <body>
